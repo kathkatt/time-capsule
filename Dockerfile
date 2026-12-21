@@ -16,6 +16,9 @@ RUN install-php-extensions \
         intl \
         opcache
 
+# Surface fatal errors in the browser and Render logs while debugging.
+RUN echo "display_errors = On\nerror_reporting = E_ALL\nlog_errors = On\nerror_log = /dev/stderr" > /usr/local/etc/php/conf.d/errors.ini
+
 # 2. Apache: public DocumentRoot, rewrite support, and a stable ServerName.
 RUN a2enmod rewrite \
     && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
