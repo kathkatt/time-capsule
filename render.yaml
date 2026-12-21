@@ -1,0 +1,48 @@
+# One-click free Docker deployment blueprint for Render.
+# Set the sync:false values in the Render dashboard after deploying.
+services:
+  - type: web
+    name: time-capsule
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: APP_NAME
+        value: Time Capsule
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: false
+      - key: APP_TIMEZONE
+        value: Asia/Manila
+      - key: APP_KEY
+        generateValue: true
+      # Set this to https://<your-service>.onrender.com (or your custom domain).
+      - key: APP_URL
+        sync: false
+
+      # Using an external MySQL host. To use Render's free Postgres instead,
+      # change DB_CONNECTION to pgsql and DB_PORT to 5432.
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+      - key: SESSION_DRIVER
+        value: database
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: MAIL_MAILER
+        value: log
