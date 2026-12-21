@@ -23,13 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gd \
         mbstring \
         bcmath \
-        intl \
-        xml \
-        dom \
-        simplexml \
-        xmlwriter \
-        xmlreader \
-        curl \
+        intl
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Composer binary from the official image (copied after extensions).
