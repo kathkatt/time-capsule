@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gd \
         mbstring \
         bcmath \
-        intl
+        intl \
     && rm -rf /var/lib/apt/lists/*
 
 # 2. Composer binary from the official image (copied after extensions).
