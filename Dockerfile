@@ -4,27 +4,17 @@ FROM php:8.2-apache
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     COMPOSER_ALLOW_SUPERUSER=1
 
-# 1. System libraries + PHP extensions. Installed before Composer/app code.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        git \
-        unzip \
-        libzip-dev \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-        libonig-dev \
-        libicu-dev \
-        libxml2-dev \
-        libcurl4-openssl-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" \
+# 1. PHP extensions via the official helper image. It pulls in and builds any
+#    required system libraries automatically, before Composer/app code exists.
+COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
+RUN install-php-extensions \
         pdo_mysql \
-        zip \
         gd \
+        zip \
         mbstring \
         bcmath \
         intl \
-    && rm -rf /var/lib/apt/lists/*
+        opcache
 
 # 2. Composer binary from the official image (copied after extensions).
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -45,7 +35,6 @@ COPY composer.json composer.lock ./
 COPY . .
 
 RUN composer install \
-        --no-dev \
         --prefer-dist \
         --no-interaction \
         --optimize-autoloader \
