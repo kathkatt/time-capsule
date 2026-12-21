@@ -1,11 +1,11 @@
 # Production image for the Time Capsule app on Render's free Docker plan.
+# Dependencies are shipped in the committed vendor/ directory, so no dependency
+# installation step runs during the Docker build (keeps the 512MB build in memory).
 FROM php:8.2-apache
 
-ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
-    COMPOSER_ALLOW_SUPERUSER=1
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
-# 1. PHP extensions via the official helper image. It pulls in and builds any
-#    required system libraries automatically, before Composer/app code exists.
+# 1. PHP extensions via the official helper image (installs system libs too).
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions \
         pdo_mysql \
@@ -16,11 +16,7 @@ RUN install-php-extensions \
         intl \
         opcache
 
-# 2. Composer binary from the official image (copied after extensions).
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-# 3. Apache: public DocumentRoot, rewrite support, and a ServerName to avoid
-#    the "Could not reliably determine the server's fully qualified domain name" warning.
+# 2. Apache: public DocumentRoot, rewrite support, and a stable ServerName.
 RUN a2enmod rewrite \
     && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
     && sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
@@ -29,25 +25,20 @@ RUN a2enmod rewrite \
 
 WORKDIR /var/www/html
 
-# 4. Composer manifests first for layer caching, then the full app so artisan
-#    exists when Composer runs post-autoload scripts (package:discover).
-COPY composer.json composer.lock ./
+# 3. Copy the whole project — including the committed vendor/ directory.
 COPY . .
 
-RUN composer install \
-        --prefer-dist \
-        --no-interaction \
-        --optimize-autoloader \
-        --ignore-platform-reqs \
-    && mkdir -p storage/app/public/capsules \
-               storage/framework/cache/data \
-               storage/framework/sessions \
-               storage/framework/views \
-               storage/logs \
-               bootstrap/cache \
+# 4. Make Laravel's writable directories owned by Apache's user.
+RUN mkdir -p storage/app/public/capsules \
+             storage/framework/cache/data \
+             storage/framework/sessions \
+             storage/framework/views \
+             storage/logs \
+             bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwX storage bootstrap/cache
 
+# 5. Startup: storage link, migrations, then Apache in the foreground.
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
