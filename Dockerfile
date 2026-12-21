@@ -1,13 +1,10 @@
 # Production image for the Time Capsule app on Render's free Docker plan.
-# Laravel 13 requires PHP 8.3+, so we use the PHP 8.3 Apache image.
-FROM php:8.3-apache
+FROM php:8.2-apache
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     COMPOSER_ALLOW_SUPERUSER=1
 
-# System libraries + PHP extensions:
-# pdo_mysql (external MySQL), pdo_pgsql (Render's free Postgres),
-# zip, gd (image uploads), mbstring (UTF-8 text).
+# 1. System libraries + PHP extensions. Installed before Composer/app code.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         unzip \
@@ -16,36 +13,49 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libjpeg62-turbo-dev \
         libfreetype6-dev \
         libonig-dev \
-        libpq-dev \
+        libicu-dev \
+        libxml2-dev \
+        libcurl4-openssl-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
         pdo_mysql \
-        pdo_pgsql \
         zip \
         gd \
         mbstring \
+        bcmath \
+        intl \
+        xml \
+        dom \
+        simplexml \
+        xmlwriter \
+        xmlreader \
+        curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Composer binary from the official image.
+# 2. Composer binary from the official image (copied after extensions).
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Point Apache at Laravel's public directory and enable .htaccess rewriting.
+# 3. Apache: public DocumentRoot, rewrite support, and a ServerName to avoid
+#    the "Could not reliably determine the server's fully qualified domain name" warning.
 RUN a2enmod rewrite \
+    && echo 'ServerName localhost' >> /etc/apache2/apache2.conf \
     && sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}/!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
     && sed -ri -e 's!AllowOverride None!AllowOverride All!g' /etc/apache2/apache2.conf
 
 WORKDIR /var/www/html
 
+# 4. Composer manifests first for layer caching, then the full app so artisan
+#    exists when Composer runs post-autoload scripts (package:discover).
+COPY composer.json composer.lock ./
 COPY . .
 
-# Install only production dependencies. The .dockerignore keeps host vendor/,
-# node_modules, .env and .git out of the build context.
 RUN composer install \
         --no-dev \
         --prefer-dist \
         --no-interaction \
         --optimize-autoloader \
+        --ignore-platform-reqs \
     && mkdir -p storage/app/public/capsules \
                storage/framework/cache/data \
                storage/framework/sessions \
@@ -61,4 +71,3 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 EXPOSE 80
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["apache2-foreground"]

@@ -3,8 +3,7 @@ set -e
 
 cd /var/www/html
 
-# Render's container filesystem is writable but ephemeral; make sure Laravel's
-# runtime directories exist on every boot.
+# Render containers have a writable but ephemeral filesystem.
 mkdir -p storage/app/public/capsules \
          storage/framework/cache/data \
          storage/framework/sessions \
@@ -15,11 +14,11 @@ mkdir -p storage/app/public/capsules \
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
 
-# Recreate the public/storage symlink (the host copy is excluded by .dockerignore).
-php artisan storage:link --force || true
+# Link the public storage directory (ignore "already exists" on rebuilds).
+php artisan storage:link || true
 
-# Apply migrations using the DATABASE_URL / DB_* env vars set in Render.
+# Apply migrations using the DB_* env vars configured in Render.
 php artisan migrate --force
 
-# Hand off to Apache (the Docker CMD).
-exec "$@"
+# Start Apache in the foreground so Render can detect the web process.
+exec apache2-foreground
