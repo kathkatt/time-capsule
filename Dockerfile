@@ -1,7 +1,7 @@
 # Production image for the Time Capsule app on Render's free Docker plan.
 # Dependencies are shipped in the committed vendor/ directory, so no dependency
 # installation step runs during the Docker build (keeps the 512MB build in memory).
-FROM php:8.2-apache
+FROM php:8.4-apache
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 
