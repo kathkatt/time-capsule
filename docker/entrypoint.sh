@@ -14,6 +14,9 @@ mkdir -p storage/app/public/capsules \
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
 
+# Drop stale cached config/routes/views that may have been baked into the image.
+php artisan optimize:clear
+
 # Link the public storage directory (ignore "already exists" on rebuilds).
 php artisan storage:link || true
 
